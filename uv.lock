@@ -1248,7 +1248,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "httpx2", specifier = ">=2.12.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "rqark-core", specifier = "==0.5.8" },
+    { name = "rqark-core", specifier = "==0.5.9" },
 ]
 
 [package.metadata.requires-dev]
@@ -1263,7 +1263,7 @@ dev = [
 
 [[package]]
 name = "rqark-core"
-version = "0.5.8"
+version = "0.5.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ddgs" },
@@ -1273,9 +1273,9 @@ dependencies = [
     { name = "openai" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d4/5f/622648cb427adf67a19f5723d377455469a5ad1c0755de584d649a3dc504/rqark_core-0.5.8.tar.gz", hash = "sha256:22668d68a272fa28e9c8fe74b0ffdee7af3d061949fb7d51a7a5c564e5509e9f", size = 136580, upload-time = "2026-12-05T15:38:43.83Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d6/61/d4ba3ce5d7a5351307fb80e9b2d259b980b26a58281d7b0ad7d32736066e/rqark_core-0.5.9.tar.gz", hash = "sha256:da8204a6e4f0ea02b0468e026e6b18033fff59875d13447f849432269344e38a", size = 137158, upload-time = "2026-12-07T01:30:29.326Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/99/b6/f733531acc7d47f11fad5b9872e83bd969686ff749357be0146d2d503357/rqark_core-0.5.8-py3-none-any.whl", hash = "sha256:d0a4f05a06b3f53d9c9814a2f45e803e963894f122dc2b2a8eecd14475a4539e", size = 58206, upload-time = "2026-12-05T15:38:42.253Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/55/aa4131940d2ba3189441891d33ddb727e7e9c5eb2f7c21222fb5e641a798/rqark_core-0.5.9-py3-none-any.whl", hash = "sha256:bdbb93cc609703145db4c73cb73cc6a2b9007a5f5552b222235712c23e6f4288", size = 58569, upload-time = "2026-12-07T01:30:27.827Z" },
 ]
 
 [[package]]
