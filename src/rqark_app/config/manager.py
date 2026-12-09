@@ -14,9 +14,13 @@ from rqark_app.config.default import AGENTS, CLOUD, PROVIDERS
 from rqark_app.config.dir_cache import DirCache
 from rqark_app.libs.io import IoHelper
 from rqark_app.prompts.memory import MemoryPrompt
+from rqark_app.prompts.skills import SkillsPrompt
 from rqark_app.prompts.state import StatePrompt
+from rqark_app.skills.loader import SkillLoader
+from rqark_app.skills.types import LOCAL_SKILLS_DIR
 from rqark_app.sop.manager import SopManager
 from rqark_app.tools import MemorySave, MemorySearch, Task, Todo
+from rqark_app.tools.skill import Skill
 from rqark_app.types.agent import BaseAgent
 from rqark_app.types.cloud import CloudConfig
 
@@ -29,6 +33,7 @@ PROMPTS: dict[str, Callable[..., BasePrompt]] = {
     'MemoryPrompt': MemoryPrompt,
     'PlatformPrompt': PlatformPrompt,
     'RolePrompt': RolePrompt,
+    'SkillsPrompt': SkillsPrompt,
     'StatePrompt': StatePrompt,
     'SubAgentPrompt': SubAgentPrompt,
     'WorkspacePrompt': WorkspacePrompt,
@@ -47,6 +52,7 @@ TOOLS: dict[str, Callable[..., BaseTool]] = {
     'MemorySearch': MemorySearch,
     'PlanUpdate': PlanUpdate,
     'ReadFile': ReadFile,
+    'Skill': Skill,
     'Task': Task,
     'Todo': Todo,
     'WebFetch': WebFetch,
@@ -67,16 +73,20 @@ def _agent_config_paths(path: Path) -> list[Path]:
     return sorted(p for p in path.iterdir() if p.is_file() and p.suffix in {'.yml', '.yaml'})
 
 
-def _build_prompt(info: dict) -> BasePrompt:
+def _build_prompt(info: dict, skills: SkillLoader | None = None) -> BasePrompt:
+    if info['name'] == 'SkillsPrompt' and skills is not None:
+        return SkillsPrompt(skills)
     return PROMPTS[info['name']](**(info.get('params') or {}))
 
 
-def _build_tool(info: dict) -> BaseTool:
+def _build_tool(info: dict, skills: SkillLoader | None = None) -> BaseTool:
     params = info.get('params') or {}
     if info['name'] == 'SubAgent':
-        prompts = [_build_prompt(p) for p in params.get('prompts', [])]
-        tools = [_build_tool(t) for t in params.get('tools', [])]
+        prompts = [_build_prompt(p, skills) for p in params.get('prompts', [])]
+        tools = [_build_tool(t, skills) for t in params.get('tools', [])]
         return SubAgent(prompts, tools)
+    if info['name'] == 'Skill' and skills is not None:
+        return Skill(skills)
     return TOOLS[info['name']](**params)
 
 
@@ -84,13 +94,13 @@ def _build_provider(info: dict) -> Provider:
     return Provider(**{key: value for key, value in info.items() if key in PROVIDER_FIELDS})
 
 
-def _build_agent(agent_info: dict) -> BaseAgent:
+def _build_agent(agent_info: dict, skills: SkillLoader | None = None) -> BaseAgent:
     agent = BaseAgent()
     agent.id = str(agent_info.get('id') or '')
     agent.name = agent_info['name']
     agent.description = agent_info.get('description', '')
-    agent.prompts = [_build_prompt(p) for p in agent_info.get('prompts', [])]
-    agent.tools = [_build_tool(t) for t in agent_info.get('tools', [])]
+    agent.prompts = [_build_prompt(p, skills) for p in agent_info.get('prompts', [])]
+    agent.tools = [_build_tool(t, skills) for t in agent_info.get('tools', [])]
     return agent
 
 
@@ -110,6 +120,7 @@ class ConfigManager:
 
         self.cloud_client: RQArkDataCloudClient | None = None
         self.sop_manager = SopManager(self.config_path)
+        self.skill_loader = SkillLoader(self.config_path / LOCAL_SKILLS_DIR)
 
     async def load(self):
         self.prepare()
@@ -170,7 +181,7 @@ class ConfigManager:
         for agent_config_path in agent_config_list:
             agent_info = self.io_helper.read(agent_config_path)
             if agent_info:
-                agents.append(_build_agent(agent_info))
+                agents.append(_build_agent(agent_info, self.skill_loader))
         if not agents:
             agents = list(AGENTS)
         self.agents = agents
@@ -178,11 +189,11 @@ class ConfigManager:
     async def _load_cloud_agents(self, client: RQArkDataCloudClient) -> list[BaseAgent]:
         agent_info_list = await client.list_agents()
         if agent_info_list:
-            return [_build_agent(agent_info) for agent_info in agent_info_list]
+            return [_build_agent(agent_info, self.skill_loader) for agent_info in agent_info_list]
         agents: list[BaseAgent] = []
         for agent in AGENTS:
             created = await client.create_agent(agent.to_dict())
-            agents.append(_build_agent(created) if created else agent)
+            agents.append(_build_agent(created, self.skill_loader) if created else agent)
         return agents
 
     async def _default_agent_info(self) -> dict | None:
