@@ -92,13 +92,13 @@ def test_a_malformed_file_is_skipped_and_the_rest_survives(tmp_path: Path):
 def test_the_body_is_read_once_until_the_file_changes(tmp_path: Path, monkeypatch):
     write_skill(tmp_path, 'pdf-forms', 'name: pdf-forms')
     reads: list[str] = []
-    original = loader_module._LocalView.read
+    original = loader_module.FilesystemSource.read
 
     def counting(self, directory):
         reads.append(directory)
         return original(self, directory)
 
-    monkeypatch.setattr(loader_module._LocalView, 'read', counting)
+    monkeypatch.setattr(loader_module.FilesystemSource, 'read', counting)
 
     scan(tmp_path)
     scan(tmp_path)
@@ -180,60 +180,53 @@ def test_the_schema_does_not_enumerate_skill_names(tmp_path: Path):
     assert 'enum' not in parameters['properties']['name']
 
 
-class _Result:
-    exit_code = 0
-    stderr = ''
+class FakeSource:
+    """A source of its own, which is all a caller outside this package ships."""
 
-    def __init__(self, stdout: str):
-        self.stdout = stdout
+    source_name = 'remote'
 
-
-class FakeSandboxWorkspace:
-    """Answers the two commands the sandbox view runs, and nothing else."""
-
-    container_name = 'rqark-user-u1-workspace'
-
-    def __init__(self, listing: str, files: dict[str, str]):
+    def __init__(self, token: str, listing: list[tuple[str, str, float, int]], files: dict[str, str]):
+        self._token = token
         self.listing = listing
         self.files = files
-        self.scripts: list[str] = []
 
-    def run_shell(self, script: str):
-        self.scripts.append(script)
-        if script.startswith('find'):
-            return _Result(self.listing)
-        for path, text in self.files.items():
-            if path in script:
-                return _Result(text)
-        return _Result('')
+    @property
+    def source(self) -> str:
+        return self.source_name
+
+    @property
+    def token(self) -> str:
+        return self._token
+
+    def dirs(self):
+        return self.listing
+
+    def read(self, directory: str) -> str:
+        return self.files[directory]
 
 
-def test_the_sandbox_view_reads_through_the_workspace_shell():
-    listing = '/workspace/.rqark/skills/pdf-forms\x001700000000.0\x00120\x00'
-    workspace = FakeSandboxWorkspace(listing, {'/workspace/.rqark/skills/pdf-forms/SKILL.md': '---\nname: pdf-forms\ndescription: fill PDFs\n---\n\n# Body'})
+def test_a_source_of_its_own_is_scanned_like_the_filesystem_one():
+    source = FakeSource('remote:one', [('pdf-forms', '/skills/pdf-forms', 1_700_000_000.0, 120)], {'/skills/pdf-forms': '---\nname: pdf-forms\ndescription: fill PDFs\n---\n\n# Body'})
 
-    skills = scan(workspace)
+    skills = scan(source)
 
     assert [skill.name for skill in skills] == ['pdf-forms']
-    assert skills[0].source == 'sandbox'
-    assert skills[0].dir == '/workspace/.rqark/skills/pdf-forms'
-    assert workspace.scripts[0].startswith('find /workspace/.rqark/skills')
+    assert skills[0].source == 'remote'
+    assert skills[0].dir == '/skills/pdf-forms'
 
 
-def test_two_containers_do_not_share_a_cache_space():
-    listing = '/workspace/.rqark/skills/pdf-forms\x001700000000.0\x00120\x00'
+def test_two_sources_with_the_same_directories_do_not_share_a_cache_space():
+    listing = [('pdf-forms', '/skills/pdf-forms', 1_700_000_000.0, 120)]
     text = '---\nname: pdf-forms\ndescription: fill PDFs\n---\n'
 
-    class Other(FakeSandboxWorkspace):
-        container_name = 'rqark-user-u2-workspace'
-
-    first = FakeSandboxWorkspace(listing, {'pdf-forms/SKILL.md': text})
-    second = Other(listing, {'pdf-forms/SKILL.md': text})
+    first = FakeSource('remote:one', listing, {'/skills/pdf-forms': text})
+    second = FakeSource('remote:two', listing, {'/skills/pdf-forms': text})
 
     scan(first)
     scan(second)
 
-    assert len(second.scripts) == 2
+    assert len(loader_module._cache) >= 2
+    assert ('remote:two', '/skills/pdf-forms') in loader_module._cache
 
 
 def test_the_loader_of_a_config_path_reads_its_skills_directory(tmp_path: Path):
@@ -241,5 +234,5 @@ def test_the_loader_of_a_config_path_reads_its_skills_directory(tmp_path: Path):
 
     loader = SkillLoader.for_config(tmp_path)
 
-    assert loader.root == tmp_path / 'skills'
+    assert loader.source.root == tmp_path / 'skills'
     assert [skill.name for skill in loader.list()] == ['pdf-forms']
