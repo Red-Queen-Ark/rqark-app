@@ -14,9 +14,11 @@ from rqark_app.config.default import AGENTS, CLOUD, PROVIDERS
 from rqark_app.config.dir_cache import DirCache
 from rqark_app.libs.io import IoHelper
 from rqark_app.prompts.memory import MemoryPrompt
+from rqark_app.prompts.skills import SkillsPrompt
 from rqark_app.prompts.state import StatePrompt
 from rqark_app.sop.manager import SopManager
 from rqark_app.tools import MemorySave, MemorySearch, Task, Todo
+from rqark_app.tools.skill import Skill
 from rqark_app.types.agent import BaseAgent
 from rqark_app.types.cloud import CloudConfig
 
@@ -29,6 +31,7 @@ PROMPTS: dict[str, Callable[..., BasePrompt]] = {
     'MemoryPrompt': MemoryPrompt,
     'PlatformPrompt': PlatformPrompt,
     'RolePrompt': RolePrompt,
+    'SkillsPrompt': SkillsPrompt,
     'StatePrompt': StatePrompt,
     'SubAgentPrompt': SubAgentPrompt,
     'WorkspacePrompt': WorkspacePrompt,
@@ -47,6 +50,7 @@ TOOLS: dict[str, Callable[..., BaseTool]] = {
     'MemorySearch': MemorySearch,
     'PlanUpdate': PlanUpdate,
     'ReadFile': ReadFile,
+    'Skill': Skill,
     'Task': Task,
     'Todo': Todo,
     'WebFetch': WebFetch,

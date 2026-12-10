@@ -10,6 +10,7 @@ AGENT_KEY = 'agent_id'
 SOURCE_KEY = 'source'
 SESSION_KEY = 'session_id'
 COMPACT_KEY = 'is_compaction'
+SKILLS_KEY = 'skills'
 
 
 def context_parts(ctx: ToolContext | None) -> tuple[RQArkDataCloudClient, str, str]:
