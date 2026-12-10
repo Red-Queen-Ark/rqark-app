@@ -19,7 +19,8 @@ from rqark_app.prompts.memory import PROMPT_KEY
 from rqark_app.provider.manager import ProviderManager
 from rqark_app.session.manager import SessionManager
 from rqark_app.session.storage import CloudStorage, SessionStorage
-from rqark_app.tools.context import AGENT_KEY, CLIENT_KEY, COMPACT_KEY, SESSION_KEY
+from rqark_app.skills import SkillLoader
+from rqark_app.tools.context import AGENT_KEY, CLIENT_KEY, COMPACT_KEY, SESSION_KEY, SKILLS_KEY
 from rqark_app.types.agent import BaseAgent
 from rqark_app.types.session import Session
 
@@ -57,12 +58,17 @@ def _resolve_cloud_client(storage: SessionStorage | None, cloud_client: RQArkDat
 
 
 class AgentApp(AgentAppEventEmitter):
-    def __init__(self, providers: list[Provider], storage: SessionStorage | None = None, cloud_client: RQArkDataCloudClient | None | object = _DERIVE_CLOUD_CLIENT, session_mgr: SessionManager | None = None):
+    def __init__(
+        self, providers: list[Provider], storage: SessionStorage | None = None, cloud_client: RQArkDataCloudClient | None | object = _DERIVE_CLOUD_CLIENT, session_mgr: SessionManager | None = None, skills: SkillLoader | None = None
+    ):
         """Build the app.
 
         ``session_mgr`` lets a caller hand over a manager that is already loading
         its sessions: the read is a cloud round trip, and starting it before the
         provider list arrives keeps the two from queueing behind each other.
+
+        ``skills`` is the root every turn reads its skills from. None means this
+        app has none, which is what a caller with no config directory wants.
         """
         super().__init__()
         self.cloud_client: RQArkDataCloudClient | None = _resolve_cloud_client(storage, cloud_client)
@@ -70,6 +76,7 @@ class AgentApp(AgentAppEventEmitter):
         self.session_mgr = session_mgr if session_mgr is not None else SessionManager(storage)
         self.chat_helper = ChatHelper(self.provider_mgr, self.session_mgr, self._emit, self.cloud_client)
         self.compactor = Compactor(self.provider_mgr)
+        self.skills = skills
         self.auto_write_memory = _auto_write_default()
         self._memory_writes: set[asyncio.Task] = set()
 
@@ -94,6 +101,11 @@ class AgentApp(AgentAppEventEmitter):
             # so the name the turn addresses the human by is carried over in extras.
             extras[USER_NAME_KEY] = user_name_from_prompts(agent.prompts)
             extras[SESSION_KEY] = session.uuid
+        if self.skills is not None:
+            # The skills root is not per-tenant state like the cloud client, so it
+            # rides along even on a turn whose caller supplies no extras at all.
+            extras = dict(extras or {})
+            extras[SKILLS_KEY] = self.skills
         core = create_core(f'{agent.name}:{session.uuid}', self.cloud_client, path=path, extras=extras)
         # A core is created per turn, so the plan stored on the session must be seeded back
         # or plan_update would render "No active plan" for every turn of an ongoing plan.

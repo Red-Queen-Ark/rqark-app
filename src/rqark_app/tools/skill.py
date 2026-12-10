@@ -4,6 +4,7 @@ from typing import Any
 from rqark_core.types.tool import BaseTool, ToolContext
 
 from rqark_app.skills import SkillLoader
+from rqark_app.tools.context import SKILLS_KEY
 
 MAX_BODY_CHARS = 16000
 
@@ -14,10 +15,14 @@ Read the rest of a long body with `read_file` under that directory, and run anyt
 """
 
 
-class Skill(BaseTool):
-    def __init__(self, loader: SkillLoader):
-        self.loader = loader
+def loader_of(ctx: ToolContext | None) -> SkillLoader | None:
+    """The loader this turn carries, or None when the caller shipped no skills root."""
+    extras = ctx.extras if ctx is not None else {}
+    loader = extras.get(SKILLS_KEY)
+    return loader if isinstance(loader, SkillLoader) else None
 
+
+class Skill(BaseTool):
     @property
     def name(self) -> str:
         return 'skill'
@@ -41,11 +46,14 @@ class Skill(BaseTool):
 
     async def run(self, ctx: ToolContext | None = None, **kwargs: Any) -> str:
         name = str(kwargs.get('name') or '').strip()
-        skill = await asyncio.to_thread(self.loader.get, name)
+        loader = loader_of(ctx)
+        if loader is None:
+            return f"Error: unknown skill '{name}'"
+        skill = await asyncio.to_thread(loader.get, name)
         if skill is None:
             return f"Error: unknown skill '{name}'"
         try:
-            body = await asyncio.to_thread(self.loader.read, skill)
+            body = await asyncio.to_thread(loader.read, skill)
         except ValueError as error:
             return f'Error: {error}'
         if len(body) > MAX_BODY_CHARS:

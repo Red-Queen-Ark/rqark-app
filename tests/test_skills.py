@@ -1,11 +1,13 @@
 from pathlib import Path
 
 import pytest
+from rqark_core.types.prompt import PromptContext
 
 from rqark_app.prompts.skills import SkillsPrompt
 from rqark_app.skills import SkillLoader, parse_frontmatter, scan
 from rqark_app.skills import loader as loader_module
 from rqark_app.skills.types import LOCAL_SOURCE
+from rqark_app.tools.context import SKILLS_KEY
 from rqark_app.tools.skill import MAX_BODY_CHARS
 from rqark_app.tools.skill import Skill as SkillTool
 
@@ -131,17 +133,26 @@ def test_the_loader_gets_by_name_and_reads_the_body(tmp_path: Path):
     assert loader.get('nope') is None
 
 
+def turn(loader: SkillLoader | None) -> PromptContext:
+    return PromptContext(extras={SKILLS_KEY: loader} if loader is not None else {})
+
+
 async def test_the_prompt_has_one_line_per_skill(tmp_path: Path):
     write_skill(tmp_path, 'pdf-forms', 'name: pdf-forms\ndescription: fill and flatten AcroForm PDFs')
     write_skill(tmp_path, 'bug-fix', 'name: bug-fix\ndescription: reproduce a defect')
 
-    text = await SkillsPrompt(SkillLoader(tmp_path)).get_messages()
+    text = await SkillsPrompt().get_messages(turn(SkillLoader(tmp_path)))
 
     assert text == '## Skills\n\n- bug-fix: reproduce a defect\n- pdf-forms: fill and flatten AcroForm PDFs'
 
 
 async def test_the_prompt_is_none_without_skills(tmp_path: Path):
-    assert await SkillsPrompt(SkillLoader(tmp_path)).get_messages() is None
+    assert await SkillsPrompt().get_messages(turn(SkillLoader(tmp_path))) is None
+
+
+async def test_the_prompt_is_none_when_the_turn_carries_no_loader():
+    assert await SkillsPrompt().get_messages(PromptContext()) is None
+    assert await SkillsPrompt().get_messages() is None
 
 
 def test_the_prompt_keeps_a_description_on_one_line(tmp_path: Path):
@@ -151,30 +162,33 @@ def test_the_prompt_keeps_a_description_on_one_line(tmp_path: Path):
 
 async def test_the_tool_returns_the_body_and_the_directory(tmp_path: Path):
     write_skill(tmp_path, 'pdf-forms', 'name: pdf-forms', body='# Fill a form')
-    tool = SkillTool(SkillLoader(tmp_path))
 
-    result = await tool.run(name='pdf-forms')
+    result = await SkillTool().run(turn(SkillLoader(tmp_path)), name='pdf-forms')
 
     assert result.startswith('# Fill a form')
     assert f'Skill directory: {tmp_path / "pdf-forms"}' in result
 
 
 async def test_an_unknown_skill_is_an_error_result(tmp_path: Path):
-    result = await SkillTool(SkillLoader(tmp_path)).run(name='nope')
+    result = await SkillTool().run(turn(SkillLoader(tmp_path)), name='nope')
     assert result == "Error: unknown skill 'nope'"
+
+
+async def test_a_turn_without_a_loader_is_an_error_result():
+    assert await SkillTool().run(name='pdf-forms') == "Error: unknown skill 'pdf-forms'"
 
 
 async def test_a_long_body_is_truncated(tmp_path: Path):
     write_skill(tmp_path, 'big', 'name: big', body='x' * (MAX_BODY_CHARS + 500))
 
-    result = await SkillTool(SkillLoader(tmp_path)).run(name='big')
+    result = await SkillTool().run(turn(SkillLoader(tmp_path)), name='big')
 
     assert 'truncated at 16000 characters' in result
     assert len(result) < MAX_BODY_CHARS + 200
 
 
-def test_the_schema_does_not_enumerate_skill_names(tmp_path: Path):
-    schema = SkillTool(SkillLoader(tmp_path)).get_openai_schema()
+def test_the_schema_does_not_enumerate_skill_names():
+    schema = SkillTool().get_openai_schema()
     parameters = schema['function']['parameters']
     assert parameters['properties']['name']['type'] == 'string'
     assert 'enum' not in parameters['properties']['name']
@@ -236,3 +250,58 @@ def test_the_loader_of_a_config_path_reads_its_skills_directory(tmp_path: Path):
 
     assert loader.source.root == tmp_path / 'skills'
     assert [skill.name for skill in loader.list()] == ['pdf-forms']
+
+
+async def test_a_turn_carries_the_loader_the_app_was_built_with(tmp_path: Path):
+    from rqark_app.app import AgentApp
+    from rqark_app.session.storage import JSONLStorage
+    from rqark_app.types.agent import BaseAgent
+
+    write_skill(tmp_path, 'pdf-forms', 'name: pdf-forms\ndescription: fill PDFs')
+    loader = SkillLoader.at(tmp_path)
+    app = AgentApp([], JSONLStorage(tmp_path / 'sessions'), skills=loader)
+
+    agent = BaseAgent()
+    agent.id = ''
+    agent.name = 'probe'
+    agent.description = ''
+    agent.prompts = [SkillsPrompt()]
+    agent.tools = []
+
+    seen: dict = {}
+
+    async def no_loop(session, core, *_args, **_kwargs):
+        seen.update(core.extras)
+        return session
+
+    app._loop = no_loop
+    await app.chat('hi', agent)
+
+    assert seen[SKILLS_KEY] is loader
+    assert await SkillsPrompt().get_messages(PromptContext(extras=seen)) == '## Skills\n\n- pdf-forms: fill PDFs'
+
+
+async def test_a_turn_of_an_app_without_skills_carries_no_loader(tmp_path: Path):
+    from rqark_app.app import AgentApp
+    from rqark_app.session.storage import JSONLStorage
+    from rqark_app.types.agent import BaseAgent
+
+    app = AgentApp([], JSONLStorage(tmp_path / 'sessions'))
+
+    agent = BaseAgent()
+    agent.id = ''
+    agent.name = 'probe'
+    agent.description = ''
+    agent.prompts = []
+    agent.tools = []
+
+    seen: dict = {}
+
+    async def no_loop(session, core, *_args, **_kwargs):
+        seen.update(core.extras)
+        return session
+
+    app._loop = no_loop
+    await app.chat('hi', agent)
+
+    assert SKILLS_KEY not in seen
