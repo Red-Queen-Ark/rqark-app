@@ -7,12 +7,6 @@ _head = '## Skills'
 
 
 class SkillsPrompt(BasePrompt):
-    """One line per skill, so a skill costs a description and nothing more.
-
-    Priority 55 sorts it after AgentsMdPrompt (50): the project rules come
-    first, the capabilities the agent may reach for come after them.
-    """
-
     priority = 55
 
     async def get_messages(self, ctx: PromptContext | None = None) -> str | None:

@@ -195,8 +195,6 @@ def test_the_schema_does_not_enumerate_skill_names():
 
 
 class FakeSource:
-    """A source of its own, which is all a caller outside this package ships."""
-
     source_name = 'remote'
 
     def __init__(self, token: str, listing: list[tuple[str, str, float, int]], files: dict[str, str]):

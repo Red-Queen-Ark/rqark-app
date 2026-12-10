@@ -5,35 +5,18 @@ from rqark_app.skills.types import SKILL_FILE
 
 
 class SkillSource(Protocol):
-    """Where a skills root lives.
-
-    A source owns the only two things that differ between environments: how the
-    directories under the root are listed, and how a file in one is read. A
-    filesystem source ships here; anything else is a source of its own.
-    """
+    @property
+    def source(self) -> str: ...
 
     @property
-    def source(self) -> str:
-        """The value carried on every ``Skill`` this source lists."""
-        ...
+    def token(self) -> str: ...
 
-    @property
-    def token(self) -> str:
-        """One cache space per root, so two roots cannot shadow each other."""
-        ...
+    def dirs(self) -> list[tuple[str, str, float, int]]: ...
 
-    def dirs(self) -> list[tuple[str, str, float, int]]:
-        """``(directory name, directory, mtime, size)`` for every SKILL.md one level down."""
-        ...
-
-    def read(self, directory: str) -> str:
-        """The text of the SKILL.md inside ``directory``."""
-        ...
+    def read(self, directory: str) -> str: ...
 
 
 class FilesystemSource:
-    """A skills root on this machine."""
-
     def __init__(self, root: Path, source: str = 'local'):
         self.root = root
         self._source = source

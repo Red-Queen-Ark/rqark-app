@@ -14,12 +14,6 @@ FENCE_ENDS = frozenset({'---', '...'})
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
-    """Split the leading YAML block off a SKILL.md and return it with the body.
-
-    Pure: no IO, no cache. A file without a fence carries no metadata, so it is
-    returned whole with an empty mapping. A block that is not a YAML mapping
-    raises ``ValueError``; the caller decides whether that is fatal (it is not).
-    """
     source = text.removeprefix('\ufeff')
     lines = source.splitlines(keepends=True)
     if not lines or lines[0].strip() != FENCE:
@@ -47,7 +41,6 @@ def _text(value: Any) -> str:
 
 
 def _skill_of(name: str, directory: str, source: str, text: str) -> Skill | None:
-    """Turn one SKILL.md into a Skill, or None when it is not usable."""
     if text.startswith('\ufeff'):
         text = text[1:]
     try:
@@ -73,11 +66,6 @@ def _source(root: Path | SkillSource) -> SkillSource:
 
 
 def scan(root: Path | SkillSource) -> list[Skill]:
-    """List the skills of one source, one level deep.
-
-    A SKILL.md is read once per (mtime, size): an unchanged one is not parsed
-    again, a touched one is. A broken file never fails the scan.
-    """
     source = _source(root)
     token = source.token
     skills: list[Skill] = []
@@ -114,7 +102,6 @@ def scan(root: Path | SkillSource) -> list[Skill]:
 
 
 def read_body(root: Path | SkillSource, skill: Skill) -> str:
-    """The body of one skill, without its frontmatter."""
     source = _source(root)
     try:
         text = source.read(skill.dir)
@@ -130,14 +117,11 @@ def read_body(root: Path | SkillSource, skill: Skill) -> str:
 
 
 class SkillLoader:
-    """A skills root, scanned lazily."""
-
     def __init__(self, root: Path | SkillSource):
         self.source = _source(root)
 
     @classmethod
     def for_config(cls, config_path: str | Path) -> 'SkillLoader':
-        """The local skills root of one config directory: <config>/skills."""
         return cls(FilesystemSource(Path(config_path) / LOCAL_SKILLS_DIR))
 
     @classmethod

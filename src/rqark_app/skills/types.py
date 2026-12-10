@@ -8,13 +8,6 @@ LOCAL_SKILLS_DIR = 'skills'
 
 @dataclass(frozen=True)
 class Skill:
-    """One skill directory: its frontmatter and where the directory lives.
-
-    ``dir`` is the directory of the skill itself, never the root that holds it,
-    so the model can be pointed at ``scripts/`` and ``reference/`` without
-    knowing the layout above it.
-    """
-
     name: str
     description: str
     dir: str

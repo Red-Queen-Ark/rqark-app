@@ -102,8 +102,6 @@ class AgentApp(AgentAppEventEmitter):
             extras[USER_NAME_KEY] = user_name_from_prompts(agent.prompts)
             extras[SESSION_KEY] = session.uuid
         if self.skills is not None:
-            # The skills root is not per-tenant state like the cloud client, so it
-            # rides along even on a turn whose caller supplies no extras at all.
             extras = dict(extras or {})
             extras[SKILLS_KEY] = self.skills
         core = create_core(f'{agent.name}:{session.uuid}', self.cloud_client, path=path, extras=extras)

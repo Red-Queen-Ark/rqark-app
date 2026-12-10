@@ -16,7 +16,6 @@ Read the rest of a long body with `read_file` under that directory, and run anyt
 
 
 def loader_of(ctx: ToolContext | None) -> SkillLoader | None:
-    """The loader this turn carries, or None when the caller shipped no skills root."""
     extras = ctx.extras if ctx is not None else {}
     loader = extras.get(SKILLS_KEY)
     return loader if isinstance(loader, SkillLoader) else None
