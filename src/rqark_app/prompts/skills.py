@@ -1,6 +1,6 @@
 from rqark_core.types.prompt import BasePrompt, PromptContext
 
-from rqark_app.skills.loader import SkillLoader
+from rqark_app.skills import SkillLoader
 
 _head = '## Skills'
 

@@ -234,3 +234,12 @@ def test_two_containers_do_not_share_a_cache_space():
     scan(second)
 
     assert len(second.scripts) == 2
+
+
+def test_the_loader_of_a_config_path_reads_its_skills_directory(tmp_path: Path):
+    write_skill(tmp_path / 'skills', 'pdf-forms', 'name: pdf-forms')
+
+    loader = SkillLoader.for_config(tmp_path)
+
+    assert loader.root == tmp_path / 'skills'
+    assert [skill.name for skill in loader.list()] == ['pdf-forms']

@@ -5,7 +5,7 @@ from typing import Any
 
 import yaml
 
-from rqark_app.skills.types import LOCAL_SOURCE, SANDBOX_SKILLS_PATH, SANDBOX_SOURCE, SKILL_FILE, Skill
+from rqark_app.skills.types import LOCAL_SKILLS_DIR, LOCAL_SOURCE, SANDBOX_SKILLS_PATH, SANDBOX_SOURCE, SKILL_FILE, Skill
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +205,11 @@ class SkillLoader:
 
     def __init__(self, root: Path | Any):
         self.root = root
+
+    @classmethod
+    def for_config(cls, config_path: str | Path) -> 'SkillLoader':
+        """The local skills root of one config directory: <config>/skills."""
+        return cls(Path(config_path) / LOCAL_SKILLS_DIR)
 
     def list(self) -> list[Skill]:
         return scan(self.root)

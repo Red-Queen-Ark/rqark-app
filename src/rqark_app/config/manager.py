@@ -16,8 +16,7 @@ from rqark_app.libs.io import IoHelper
 from rqark_app.prompts.memory import MemoryPrompt
 from rqark_app.prompts.skills import SkillsPrompt
 from rqark_app.prompts.state import StatePrompt
-from rqark_app.skills.loader import SkillLoader
-from rqark_app.skills.types import LOCAL_SKILLS_DIR
+from rqark_app.skills import SkillLoader
 from rqark_app.sop.manager import SopManager
 from rqark_app.tools import MemorySave, MemorySearch, Task, Todo
 from rqark_app.tools.skill import Skill
@@ -120,7 +119,7 @@ class ConfigManager:
 
         self.cloud_client: RQArkDataCloudClient | None = None
         self.sop_manager = SopManager(self.config_path)
-        self.skill_loader = SkillLoader(self.config_path / LOCAL_SKILLS_DIR)
+        self.skill_loader = SkillLoader.for_config(self.config_path)
 
     async def load(self):
         self.prepare()

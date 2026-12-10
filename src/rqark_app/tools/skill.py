@@ -3,7 +3,7 @@ from typing import Any
 
 from rqark_core.types.tool import BaseTool, ToolContext
 
-from rqark_app.skills.loader import SkillLoader
+from rqark_app.skills import SkillLoader
 
 MAX_BODY_CHARS = 16000
 
