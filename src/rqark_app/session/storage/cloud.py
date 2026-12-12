@@ -67,6 +67,8 @@ class CloudStorage(SessionStorage):
         payload.pop('updated_at', None)
         if not payload.get('agent_id'):
             payload.pop('agent_id', None)
+        if not payload.get('provider_name'):
+            payload.pop('provider_name', None)
         return payload
 
     def _metadata(self, session: Session) -> dict:
@@ -82,6 +84,7 @@ class CloudStorage(SessionStorage):
             updated_at=parse_dt(info['updated_at']),
             title=info.get('title') or '',
             agent_id=info.get('agent_id') or '',
+            provider_name=info.get('provider_name') or '',
             plan_items=[PlanItem(**item) for item in info.get('plan_items') or []],
             history=[message_from_dict(message['data']) for message in messages],
         )

@@ -231,8 +231,33 @@ async def test_load_restores_the_agent(cloud):
     cloud.add('GET', '/api/sessions/s1/messages', httpx.Response(200, json=[]))
 
     sessions = await cloud.store.load()
-
     assert sessions[0].agent_id == 'agent-1'
+
+
+async def test_save_sends_the_provider_the_session_was_talked_to_with(cloud):
+    cloud.add('PUT', '/api/sessions/s1', httpx.Response(200, json={'id': 's1'}))
+    session = Session(uuid='s1', provider_name='openai')
+
+    await cloud.store.save(session)
+
+    assert body(cloud.calls[0])['provider_name'] == 'openai'
+
+
+async def test_save_leaves_the_provider_out_when_the_session_names_none(cloud):
+    cloud.add('PUT', '/api/sessions/s1', httpx.Response(200, json={'id': 's1'}))
+
+    await cloud.store.save(Session(uuid='s1'))
+
+    assert 'provider_name' not in body(cloud.calls[0])
+
+
+async def test_load_restores_the_provider(cloud):
+    metadata = {'id': 's1', 'title': '', 'provider_name': 'openai', 'plan_items': [], 'created_at': CREATED_AT, 'updated_at': CREATED_AT}
+    cloud.add('GET', '/api/sessions', httpx.Response(200, json=[metadata]))
+    cloud.add('GET', '/api/sessions/s1/messages', httpx.Response(200, json=[]))
+
+    sessions = await cloud.store.load()
+    assert sessions[0].provider_name == 'openai'
 
 
 class CountingTransport(httpx.AsyncBaseTransport):
