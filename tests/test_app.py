@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 from openai import APIError
+from rqark_core.core import IncompleteTurnError
 from rqark_core.prompts import RolePrompt
 from rqark_core.types.chat import AssistantMessage, Chunk, SystemMessage, ToolCall, ToolMessage, Usage, UserMessage
 from rqark_core.types.event import AgentPayload
@@ -35,6 +36,7 @@ class RoleAgent(BaseAgent):
 class FakeCore:
     instances: list['FakeCore'] = []
     errors = 0
+    incomplete_errors = 0
     terminal_error: Exception | None = None
     reply_usage: Usage | None = None
     reply: list | None = None
@@ -65,6 +67,9 @@ class FakeCore:
             FakeCore.errors -= 1
             request = httpx.Request('POST', 'http://test')
             return messages, APIError('boom', request=request, body=None)
+        if FakeCore.incomplete_errors > 0:
+            FakeCore.incomplete_errors -= 1
+            return messages, IncompleteTurnError('the provider ended the stream with finish_reason=content_filter')
         return [*messages, *(FakeCore.reply or [AssistantMessage('ok', usage=FakeCore.reply_usage)])], None
 
 
@@ -72,6 +77,7 @@ class FakeCore:
 def fake_core(monkeypatch):
     FakeCore.instances = []
     FakeCore.errors = 0
+    FakeCore.incomplete_errors = 0
     FakeCore.terminal_error = None
     FakeCore.reply_usage = None
     FakeCore.reply = None
@@ -420,3 +426,19 @@ async def test_a_given_session_manager_is_used_instead_of_building_one():
 
     assert app.session_mgr is manager
     assert (await app.session_mgr.get('s1')) is not None
+
+
+async def test_incomplete_turn_retries_and_switches_provider(fake_core, monkeypatch):
+    p1 = Provider('m1', 'http://a', 1, 'k', name='p1')
+    p2 = Provider('m2', 'http://b', 2, 'k', name='p2')
+    app = make_app(p1, p2)
+    fake_core.incomplete_errors = 3
+
+    async def no_sleep(_):
+        pass
+
+    monkeypatch.setattr(asyncio, 'sleep', no_sleep)
+    await app.chat('hi', TestAgent())
+    core = fake_core.instances[0]
+    assert [call[0].name for call in core.chat_calls] == ['p1', 'p1', 'p1', 'p2']
+    assert app.provider_mgr.provider.name == 'p2'

@@ -3,7 +3,7 @@ import logging
 import os
 from typing import Any
 
-from rqark_core.core import AgentCore
+from rqark_core.core import AgentCore, IncompleteTurnError
 from rqark_core.types.chat import Message, UserMessage
 from rqark_core.types.event import AgentPayload
 from rqark_core.types.provider import Provider
@@ -229,6 +229,6 @@ class AgentApp(AgentAppEventEmitter):
                     continue
             from openai import APIError
 
-            if not isinstance(error, APIError):
+            if not isinstance(error, (APIError, IncompleteTurnError)):
                 raise error
             await self.chat_helper.report_failure(core, provider)
