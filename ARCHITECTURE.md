@@ -38,7 +38,7 @@ rqark-app/
 ```
                          ┌─────────────────────────────────────────────┐
                          │        Applications / Callers               │
-                         │  rqark-tui · rqark-cloud-web-ui · users     │
+                         │  rqark-tui, rqark-cloud-web-ui, users     │
                          └──────────────────────┬──────────────────────┘
                                                 │ imports (library)
 ┌───────────────────────────────────────────────▼───────────────────────────────────────────────┐
@@ -57,11 +57,11 @@ rqark-app/
 │          ▼                                                      │                           │
 │  ┌──────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐                │
 │  │ create_core()        │──▶│  AgentCore (rqark-   │   │   ConfigManager      │                │
-│  │ AgentCore /          │   │  core) · prompts ·   │   │  cloud.yml, agents/, │                │
+│  │ AgentCore /          │   │  core), prompts,   │   │  cloud.yml, agents/, │                │
 │  │ CloudAgentCore       │   │  tools               │   │  providers.yml, sop/ │                │
 │  └──────────┬───────────┘   └──────────────────────┘   └──────────────────────┘                │
 │             │                                                                                 │
-│             ├─▶ Compactor (context overflow → summary)                                        │
+│             ├─▶ Compactor (context overflow -> summary)                                        │
 │             ├─▶ TurnMemoryWriter (background turn memory)                                     │
 │             ├─▶ SkillLoader (SKILL.md skills)                                                 │
 │             └─▶ SopManager (local .md / cloud SOPs)                                           │
@@ -162,15 +162,15 @@ Turn data flow:
 ## 4. Data Stores
 
 - **Local filesystem configuration** (caller-provided config directory):
-  - `cloud.yml` — `enabled`, `url`, `api_key`.
-  - `agents/*.yml` — local agent definitions.
-  - `providers.yml` — local provider list.
-  - `sop/*.md` — local SOP documents.
-  - `skills/<name>/SKILL.md` — local skills.
-  - `dir_caches.json` — cwd hash → session id list (`DirCache`).
+  - `cloud.yml` - `enabled`, `url`, `api_key`.
+  - `agents/*.yml` - local agent definitions.
+  - `providers.yml` - local provider list.
+  - `sop/*.md` - local SOP documents.
+  - `skills/<name>/SKILL.md` - local skills.
+  - `dir_caches.json` - cwd hash -> session id list (`DirCache`).
 - **Session transcripts**:
-  - `JSONLStorage` — one `<session_uuid>.jsonl` file per session (first line metadata, subsequent lines messages), default example path `./.sessions`.
-  - `CloudStorage` — sessions (`/api/sessions`) and messages (`/api/sessions/{id}/messages`) in `rqark-data-cloud`.
+  - `JSONLStorage` - one `<session_uuid>.jsonl` file per session (first line metadata, subsequent lines messages), default example path `./.sessions`.
+  - `CloudStorage` - sessions (`/api/sessions`) and messages (`/api/sessions/{id}/messages`) in `rqark-data-cloud`.
 - **rqark-data-cloud** (remote, owned by the data layer): users, agents, providers, projects, sessions, memory rows and per-agent memory state, SOPs, tasks and task runs, todos, user-config, agent-defaults.
 - **LLM provider state**: none stored locally; model context lives in `Session.history` / cloud sessions.
 
@@ -187,8 +187,8 @@ Turn data flow:
 - **Distribution**: Python package `rqark-app`, built with `hatchling`, published to PyPI and a Gitea PyPI registry. Installed via `uv add rqark-app` or `pip install rqark-app`. Requires Python `>=3.14`.
 - **Cloud provider / hosting**: Not applicable to this library; hosted workloads live in other repositories (`rqark-data-cloud`, `rqark-agent-cloud`, `rqark-task`). Cloud provider for those services: TBD.
 - **CI/CD**: Gitea Actions workflows in `.gitea/workflows/`:
-  - `pypi.yaml` — on `v*` tags or manual dispatch: checkout, install uv, Python 3.14, `uv build`, publish to Gitea PyPI.
-  - `pypi-hub.yaml` — on `v*` tags or manual dispatch: checkout, install uv, Python 3.14, `uv build`, publish to PyPI Hub with `PYPI_API_TOKEN`.
+  - `pypi.yaml` - on `v*` tags or manual dispatch: checkout, install uv, Python 3.14, `uv build`, publish to Gitea PyPI.
+  - `pypi-hub.yaml` - on `v*` tags or manual dispatch: checkout, install uv, Python 3.14, `uv build`, publish to PyPI Hub with `PYPI_API_TOKEN`.
   - No CI test workflow exists; checks are run locally before pushing (per `CONTRIBUTING.md`).
 - **Monitoring**: No built-in monitoring in this repository; logging via Python `logging` module. External monitoring: TBD.
 
@@ -209,8 +209,8 @@ Turn data flow:
   - Runtime dependencies: `certifi`, `httpx`, `httpx2`, `pyyaml`, `rqark-core`.
   - Dev dependency group: `mypy`, `pyright`, `pytest`, `pytest-asyncio`, `ruff`, `ty`.
 - **Code quality tools**:
-  - `ruff` — lint (`E`, `F`, `I`, `N`, `W`, `E501` ignored; line length 240) and format (single quotes), target `py314`. Primary commands per `AGENTS.md`: `uv run ruff check --fix` and `uv run ty check --fix`, with `uv run pyright` / `uv run mypy` as secondary checks.
-  - `ty` — type checker (tests excluded), `python-platform = "all"`.
+  - `ruff` - lint (`E`, `F`, `I`, `N`, `W`, `E501` ignored; line length 240) and format (single quotes), target `py314`. Primary commands per `AGENTS.md`: `uv run ruff check --fix` and `uv run ty check --fix`, with `uv run pyright` / `uv run mypy` as secondary checks.
+  - `ty` - type checker (tests excluded), `python-platform = "all"`.
   - Project rule: no code comments (per `AGENTS.md`).
 - **Testing**:
   - `pytest` with `pytest-asyncio` (`asyncio_mode = "auto"`), `testpaths = ["tests"]`.
@@ -226,9 +226,9 @@ Turn data flow:
 
 ## 10. Glossary / Acronyms
 
-- **rqark**: Red Queen Ark — the project ecosystem name.
+- **rqark**: Red Queen Ark - the project ecosystem name.
 - **rqark-core**: Stateless AI engine library providing `AgentCore`, prompts, tools and unified agent events.
-- **rqark-app**: This repository — stateful engine layer (sessions, providers, agents, memory, config) on top of `rqark-core`.
+- **rqark-app**: This repository - stateful engine layer (sessions, providers, agents, memory, config) on top of `rqark-core`.
 - **rqark-data-cloud**: Data layer service (API + DB) and system source of identity/accounts.
 - **AgentCore**: `rqark-core` stateless conversation engine; one is created per turn by `AgentApp`.
 - **CloudAgentCore**: `AgentCore` subclass that proxies provider calls through the data cloud chat endpoint.
