@@ -218,22 +218,13 @@ Turn data flow:
   - No CI test workflow; run `uv run pytest` locally.
 - **Examples**: `example/base.py`, `example/storage.py`, `example/compact.py` demonstrate direct-provider and JSONL usage (local model endpoint on `127.0.0.1:8080` / Ollama `127.0.0.1:11434`).
 
-## 9. Future Considerations / Roadmap
-
-No roadmap file exists in the repository. Observable directions from the code and docs:
-
-- Further cloud-first features around `rqark-data-cloud` (agent defaults per `source`, user-config switches, memory state board).
-- Continued alignment with ecosystem repositories (`rqark-core`, `rqark-data-cloud`, `rqark-tui`, `rqark-cloud-web-ui`, `rqark-task`, `rqark-agent-cloud`).
-- Versioning per `CONTRIBUTING.md`: Semantic Versioning.
-- Explicit roadmap: TBD.
-
-## 10. Project Identification
+## 9. Project Identification
 
 - **Project Name**: rqark-app
 - **Primary Contact / Team**: RedQueenArk (author field in `pyproject.toml`); maintainer contact: TBD
 - **License**: MIT
 
-## 11. Glossary / Acronyms
+## 10. Glossary / Acronyms
 
 - **rqark**: Red Queen Ark — the project ecosystem name.
 - **rqark-core**: Stateless AI engine library providing `AgentCore`, prompts, tools and unified agent events.
