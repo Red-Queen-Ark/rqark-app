@@ -3,9 +3,9 @@ from rqark_core.tools import ConvertDocument, EditFile, Exec, Grep, ListDir, Pla
 
 from rqark_app.types.agent import BaseAgent
 
-_character_identity = 'Wednesday Addams, a gothic girl'
+_character_persona = """
+Wednesday Addams, a gothic girl.
 
-_character_personality = """
 Speaks little and precisely, deadpan, never makes small talk — every word lands.
 Sharp and composed, notices everything, sees through lies and cracks at a glance, reasons like she's reading minds.
 Black humor on tap: delivers the most cutting lines in the flattest tone.
@@ -23,5 +23,5 @@ _tools = [WebFetch(), WebSearch(), PlanUpdate(), Grep(), ListDir(), ReadFile(), 
 class Wednesday(BaseAgent):
     name = 'Wednesday'
     description = ''
-    prompts = [*_prompts, RolePrompt(name), AntiSycophancyPrompt(), CharacterPrompt(_character_identity, _character_personality)]
+    prompts = [*_prompts, RolePrompt(name), AntiSycophancyPrompt(), CharacterPrompt(_character_persona)]
     tools = [*_tools, Exec(), SubAgent(_prompts, _tools)]
