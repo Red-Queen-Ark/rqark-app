@@ -1222,7 +1222,7 @@ wheels = [
 
 [[package]]
 name = "rqark-app"
-version = "0.16.2"
+version = "0.17.0"
 source = { editable = "." }
 dependencies = [
     { name = "certifi" },
