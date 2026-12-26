@@ -1,6 +1,8 @@
 import asyncio
+import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 from rqark_core.prompts import AgentsMdPrompt, AntiSycophancyPrompt, CharacterPrompt, DateTimePrompt, GitProjectPrompt, PlatformPrompt, RolePrompt, SubAgentPrompt, WorkspacePrompt
@@ -10,6 +12,7 @@ from rqark_core.types.provider import Provider
 from rqark_core.types.tool import BaseTool
 
 from rqark_app.cloud.client import DataCloudError, RQArkDataCloudClient
+from rqark_app.cloud.device import default_device_name
 from rqark_app.config.default import AGENTS, CLOUD, PROVIDERS
 from rqark_app.config.dir_cache import DirCache
 from rqark_app.libs.io import IoHelper
@@ -59,6 +62,8 @@ TOOLS: dict[str, Callable[..., BaseTool]] = {
 }
 
 PROVIDER_FIELDS = frozenset(Provider.__dataclass_fields__)
+
+logger = logging.getLogger(__name__)
 
 
 def register_tool(name: str, cls: type[BaseTool]) -> None:
@@ -113,6 +118,7 @@ class ConfigManager:
         self.cwd_hash = self.dir_cache.compute_hash(Path.cwd())
 
         self.cloud_client: RQArkDataCloudClient | None = None
+        self.cloud_info: dict = {}
         self.sop_manager = SopManager(self.config_path)
 
     async def load(self):
@@ -131,7 +137,8 @@ class ConfigManager:
 
     async def load_catalog(self):
         """Read the agents, the providers and this source's default agent."""
-        default_info, _, _ = await asyncio.gather(self._default_agent_info(), self._load_agents(), self._load_providers())
+        device = self._prepare_device()
+        default_info, _, _, _ = await asyncio.gather(self._default_agent_info(), self._load_agents(), self._load_providers(), self._register_device(device))
         self._apply_default_agent(default_info)
 
     async def aclose(self):
@@ -150,12 +157,41 @@ class ConfigManager:
         self.default_agent = None
         return cleared
 
+    def _prepare_device(self) -> tuple[str, bool]:
+        client = self.cloud_client
+        if client is None:
+            return '', False
+        stored = str(self.cloud_info.get('device') or '')
+        device = stored or str(uuid4())
+        client.config.device = device
+        return device, not stored
+
+    async def _register_device(self, device: tuple[str, bool]) -> None:
+        device_id, is_new = device
+        client = self.cloud_client
+        if client is None or not device_id:
+            return
+        try:
+            await client.register_device(device_id, default_device_name())
+        except DataCloudError as error:
+            logger.warning('device registration failed device=%s error=%s', device_id, error)
+            if is_new:
+                client.config.device = ''
+            return
+        if is_new:
+            self._save_device(device_id)
+
+    def _save_device(self, device: str):
+        self.cloud_info['device'] = device
+        self.io_helper.save(self.config_path / 'cloud.yml', self.cloud_info)
+
     def _load_cloud(self):
         path = self.config_path / 'cloud.yml'
         if not path.exists():
             self.io_helper.save(path, CLOUD)
         info = self.io_helper.read(path) or {}
-        config = CloudConfig(bool(info.get('enabled')), str(info.get('url') or ''), str(info.get('api_key') or ''))
+        self.cloud_info = info
+        config = CloudConfig(bool(info.get('enabled')), str(info.get('url') or ''), str(info.get('api_key') or ''), str(info.get('device') or ''))
         if config.configured:
             self.cloud_client = RQArkDataCloudClient(config, transport=self.cloud_transport)
         self.sop_manager = SopManager(self.config_path, self.cloud_client)

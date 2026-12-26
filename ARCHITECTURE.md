@@ -119,7 +119,7 @@ Turn data flow:
 
 ### 3.5 Config subsystem (config/manager.py, config/default.py, config/dir_cache.py)
 
-- **Description**: `ConfigManager` reads `cloud.yml` (`enabled`, `url`, `api_key`), loads agents (cloud list or `agents/*.yml`), providers (`providers.yml` or cloud list), the per-`source` default agent (`agent-defaults/{source}`, `set_default_agent()`, `clear_default_agent()`), and builds the `SopManager`. `DirCache` maps a SHA-256 cwd hash (first 12 chars) to recently used session ids stored in `dir_caches.json`.
+- **Description**: `ConfigManager` reads `cloud.yml` (`enabled`, `url`, `api_key`, `device`), loads agents (cloud list or `agents/*.yml`), providers (`providers.yml` or cloud list), the per-`source` default agent (`agent-defaults/{source}`, `set_default_agent()`, `clear_default_agent()`), and builds the `SopManager`. `DirCache` maps a SHA-256 cwd hash (first 12 chars) to recently used session ids stored in `dir_caches.json`.
 - **Technologies**: PyYAML (`IoHelper`), httpx, `asyncio.gather` for parallel catalog loading.
 - **Deployment**: In-process; config directory is caller-provided.
 
@@ -162,7 +162,7 @@ Turn data flow:
 ## 4. Data Stores
 
 - **Local filesystem configuration** (caller-provided config directory):
-  - `cloud.yml` - `enabled`, `url`, `api_key`.
+  - `cloud.yml` - `enabled`, `url`, `api_key`, `device` (uuid minted on first successful registration).
   - `agents/*.yml` - local agent definitions.
   - `providers.yml` - local provider list.
   - `sop/*.md` - local SOP documents.
@@ -194,7 +194,7 @@ Turn data flow:
 
 ## 7. Security Considerations
 
-- **Authentication**: Data cloud requests use an `Authorization: Bearer <api_key>` header from `cloud.yml`. The chat proxy uses an httpx2 auth flow (`RefreshingAuth`) that repeats a request once after the 401 hook refreshes the token. Provider API keys are held locally in `providers.yml` in direct mode; in cloud mode provider keys stay in the data cloud and are addressed by provider id.
+- **Authentication**: Data cloud requests use an `Authorization: Bearer <api_key>` header from `cloud.yml`, plus `X-Rqark-Device: <device>` when `device` is set. `ConfigManager.load_catalog()` registers the machine (`POST /api/devices`) alongside the catalogue reads; the uuid is written to `cloud.yml` only after the cloud accepts it. The chat proxy uses an httpx2 auth flow (`RefreshingAuth`) that repeats a request once after the 401 hook refreshes the token. Provider API keys are held locally in `providers.yml` in direct mode; in cloud mode provider keys stay in the data cloud and are addressed by provider id.
 - **Authorization**: Delegated to `rqark-data-cloud` (accounts are the identity source of the system). The `task` tool restricts actions to `list` when `task_origin` is set during a task run. SOP slugs are validated by pattern; skill names must match directory names.
 - **Data encryption**: HTTPS/TLS for data cloud and provider calls; the chat proxy builds an SSL context from the `certifi` CA bundle. At-rest encryption: TBD (owned by `rqark-data-cloud`).
 - **Key security practices**: `.sessions` and `.rqark` are ignored by git; secrets in CI are passed through repository secrets (`REGISTRY_USERNAME`, `REGISTRY_PASSWORD`, `PYPI_API_TOKEN`); optimistic locking (`version`) protects concurrent state-board writes; access tokens are read fresh from the client config on each retry.

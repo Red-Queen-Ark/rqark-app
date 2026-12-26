@@ -6,6 +6,7 @@ class CloudConfig:
     enabled: bool = True
     url: str = ''
     api_key: str = ''
+    device: str = ''
 
     @property
     def configured(self) -> bool:
