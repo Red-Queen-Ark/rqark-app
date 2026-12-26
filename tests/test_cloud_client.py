@@ -92,6 +92,36 @@ async def test_list_agents_authorizes_with_the_api_key(build_client):
     await client.list_agents()
 
     assert calls[0].headers['Authorization'] == 'Bearer secret'
+    assert 'X-Rqark-Device' not in calls[0].headers
+
+
+async def test_a_configured_device_rides_along_on_every_request(build_client):
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=[])
+
+    client = build_client(handler)
+    client.config.device = '9f8e7d6c-5b4a-4321-8fed-cba987654321'
+    await client.list_agents()
+
+    assert calls[0].headers['X-Rqark-Device'] == '9f8e7d6c-5b4a-4321-8fed-cba987654321'
+
+
+async def test_register_device_posts_the_device_id_and_name(build_client):
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(201, json={'device_id': '9f8e7d6c-5b4a-4321-8fed-cba987654321', 'name': 'MacBook-Pro.local'})
+
+    client = build_client(handler)
+    device = await client.register_device('9f8e7d6c-5b4a-4321-8fed-cba987654321', 'MacBook-Pro.local')
+
+    assert device['name'] == 'MacBook-Pro.local'
+    assert calls[0].url.path == '/api/devices'
+    assert json.loads(calls[0].content) == {'device_id': '9f8e7d6c-5b4a-4321-8fed-cba987654321', 'name': 'MacBook-Pro.local'}
 
 
 async def test_list_memory_sends_the_agent_and_cursor(build_client):

@@ -251,6 +251,12 @@ class RQArkDataCloudClient:
     async def delete_todo(self, uuid: str) -> None:
         await self.request('DELETE', f'todos/{uuid}')
 
+    async def register_device(self, device_id: str, name: str = '') -> dict:
+        return self._json(await self.request('POST', 'devices', json={'device_id': device_id, 'name': name})) or {}
+
+    async def list_devices(self) -> list[dict]:
+        return self._json(await self.request('GET', 'devices')) or []
+
     async def list_agent_defaults(self) -> list[dict]:
         return await self._list('agent-defaults', None, None)
 
@@ -283,7 +289,10 @@ class RQArkDataCloudClient:
         return True
 
     def _headers(self) -> dict[str, str]:
-        return {'Authorization': f'Bearer {self.config.api_key}'}
+        headers = {'Authorization': f'Bearer {self.config.api_key}'}
+        if self.config.device:
+            headers['X-Rqark-Device'] = self.config.device
+        return headers
 
     def _url(self, path: str) -> str:
         return f'{self.api_url}/{path.lstrip("/")}'
